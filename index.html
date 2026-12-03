@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#030805" />
+    <title>Pramandi Soda</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="app" v-cloak :style="{ '--accent': fl.accent }">
+  <div class="bg" ref="bg"></div>
+  <div class="bigword" aria-hidden="true" :style="wordStyle">PRAMANDI</div>
+  <div class="bigword fizz" aria-hidden="true" :style="fizzStyle">FIZZ</div>
+  <div class="pophead" aria-hidden="true" :class="{ on: popped &amp;&amp; zone === 'story' }">POP</div>
+  <canvas class="stage" ref="cv" role="img" aria-label="A green tin of Pramandi soda that turns as you scroll and pops open"></canvas>
+  <p class="fail" v-if="failed">The 3D can needs WebGL, which this browser has turned off. The rest of the page still works.</p>
+
+  <header class="top">
+    <button class="logo" aria-label="PRAMANDI Soda, back to top" @click="scrollToTop">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0b1f16" stroke="#78ffb0" stroke-width="1.2"/><circle cx="11" cy="13" r="2.2" fill="#c6ff63"/><circle cx="21" cy="13" r="2.2" fill="#c6ff63"/><path d="M9 19c2 4 12 4 14 0" stroke="#c6ff63" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>
+      PRAMANDI
+    </button>
+    <nav class="links" aria-label="Sections"><button @click="scrollToId('flavours')">Flavours</button><button @click="scrollToId('storefront')">Shop</button></nav>
+    <div class="flav-switch" role="group" aria-label="Flavour">
+      <button v-for="f in flavours" :key="f.id" class="fs-btn" :class="{ on: flavour === f.id }" :aria-label="f.name" :aria-pressed="flavour === f.id ? 'true' : 'false'" :title="f.name" @click="flavour = f.id"><i :style="{ background: f.top }"></i><span>{{ f.name }}</span></button>
+    </div>
+    <div class="tools">
+      <span class="counter" v-if="zone === 'story'"><b>{{ String(active + 1).padStart(2, '0') }}</b> / 06</span>
+      <button class="icon-btn" id="sound-toggle" :aria-pressed="sound ? 'true' : 'false'" @click="toggleSound">{{ sound ? 'Sound on' : 'Sound off' }}</button>
+      <button class="icon-btn" id="bag-btn" aria-label="Open bag" @click="cartOpen = true">Bag<span class="badge" v-if="bagCount">{{ bagCount }}</span></button>
+      <button class="icon-btn menu-btn" aria-label="Menu" @click="menu = true">Menu</button>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Story steps" v-show="zone === 'story'">
+    <span class="rail-line"><span class="rail-fill" :style="{ height: (prog / 5 * 100) + '%' }"></span></span>
+    <button v-for="(s, i) in steps" :key="i" class="dot" :class="{ on: i <= active, cur: i === active }" :style="{ top: (i / 5 * 100) + '%' }" :aria-label="'Go to ' + s.eyebrow" @click="goTo(i)"></button>
+  </nav>
+
+  <section class="hero" :class="{ on: zone === 'story' &amp;&amp; active === 0 }">
+    <span class="tag">NEW ✱ {{ fl.name.toUpperCase() }} ✱ 330 ML</span>
+    <h1>Crack.<br>Fizz.<br>Smile.</h1>
+    <p>The soda that comes in a tin and goes off like a party.</p>
+  </section>
+
+  <transition name="swap" mode="out-in">
+    <article class="card" v-if="zone === 'story' &amp;&amp; active > 0" :key="active" :class="steps[active].side">
+      <p class="eyebrow">{{ steps[active].eyebrow }}</p>
+      <h2>{{ steps[active].title }}</h2>
+      <p class="body">{{ steps[active].body }}</p>
+      <ul class="chips" v-if="steps[active].chips.length">
+        <li v-for="c in steps[active].chips" :key="c.k"><span>{{ c.k }}</span><b>{{ c.v }}</b></li>
+      </ul>
+      <div class="actions" v-if="active === 5">
+        <button class="pill solid" @click="scrollToId('flavours')">Pick your flavour</button>
+        <button class="pill" @click="replay">Pop it again</button>
+      </div>
+    </article>
+  </transition>
+
+  <div class="hint" :style="{ opacity: zone === 'story' &amp;&amp; active === 0 ? 1 : 0 }"><i></i>Scroll to turn the can</div>
+  <div class="flash" :class="{ on: flash }"></div>
+
+  <main>
+    <div id="track" aria-hidden="true"></div>
+
+    <section id="flavours" class="flav" ref="flavEl" aria-label="Pick your flavour">
+      <div class="flav-in pad">
+        <p class="eyebrow">Pick your flavour</p>
+        <h2 class="flav-name">{{ fl.name }}</h2>
+        <div class="drag" role="img" aria-label="Drag to spin the can" @pointerdown="dragDown" @pointermove="dragMove" @pointerup="dragUp" @pointercancel="dragUp"></div>
+        <p class="flav-blurb">{{ fl.blurb }}</p>
+        <div class="pills">
+          <button class="pill" @click="scrollToId('storefront')">Shop packs</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="storefront" id="storefront" ref="shopEl">
+  <section class="store-hero">
+    <div class="store-kicker">THE PRAMANDI COLLECTION · 330 ML</div>
+    <h1>Find your <em>kind</em> of fizz.</h1>
+    <p>Four bold flavours. One refreshingly bold attitude. Pick your can and make it a Pramandi moment.</p>
+    <a class="store-cta" href="#order">Shop the collection <span>↗</span></a>
+    <div class="hero-stamp">CHILL<br>OPEN<br>ENJOY</div>
+  </section>
+
+  <section class="flavour-section" id="collection">
+    <div class="section-heading"><div><span class="store-kicker">MEET THE FLAVOURS</span><h2>Pick your refresh.</h2></div><p>Tap a flavour to see the can change. Add your favourite to the bag when you're ready.</p></div>
+    <div class="product-grid">
+      <article class="product-card" v-for="f in storeFlavours" :key="f.id" :class="{ chosen: selectedFlavour.id === f.id }">
+        <button class="product-swatch" :style="{ '--swatch': f.color }" @click="chooseFlavour(f)" :aria-label="'Preview ' + f.name"><span>PRAMANDI</span><b>330</b><small>ML</small></button>
+        <div class="product-info"><div><span class="product-tag">SPARKLING SODA</span><h3>{{ f.name }}</h3></div><strong>₦{{ f.price.toLocaleString('en-NG') }}</strong></div>
+        <p>{{ f.note }}</p>
+        <div class="product-actions"><button class="outline-action" @click="chooseFlavour(f)">Preview flavour</button><button class="solid-action" @click="chooseFlavour(f); addToBag(f)">Add to bag +</button></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="brand-band" id="story"><div class="brand-band-mark">P.</div><div><span class="store-kicker">A LITTLE MORE ABOUT PRAMANDI</span><h2>Made for the moments<br>that need a little sparkle.</h2><p>From a slow afternoon to a full-on celebration, Pramadi brings a bright burst of flavour and fizz to the everyday. Best enjoyed chilled, shared freely and recycled when you're done.</p></div><div class="brand-points"><span>01 / BOLD FLAVOUR</span><span>02 / LIVELY FIZZ</span><span>03 / SERVE IT COLD</span></div></section>
+
+  <section class="details-section"><div class="section-heading"><div><span class="store-kicker">THE CAN DETAILS</span><h2>Good to know.</h2></div><p>Packaging information shown here is a design draft. Final ingredients and nutrition values should be confirmed against the actual recipe before sale.</p></div>
+    <div class="detail-grid"><article><span>01</span><h3>What’s inside</h3><p>Suggested label format: carbonated water, sweetener, flavouring, food acid and permitted preservative where applicable. Confirm the final ingredient list for each flavour.</p></article><article><span>02</span><h3>Nutrition panel</h3><p>Nutrition facts per 100 ml: energy, carbohydrates, total sugars, protein, fat and sodium. Exact values to be supplied from the finished product formulation and laboratory analysis.</p></article><article><span>03</span><h3>Serve & recycle</h3><p>Serve chilled. Store in a cool, dry place away from direct sunlight. Aluminium can: empty, rinse and recycle where facilities are available.</p></article></div>
+  </section>
+
+  <section class="order-section" id="order"><div class="order-intro"><span class="store-kicker">YOUR NEXT PRAMAnDI MOMENT</span><h2>Ready when<br>you are.</h2><p>Build your bag, leave your delivery details and choose how you'd like to pay. This is a front-end ordering demo until a live store backend is connected.</p><div class="order-note">LOCAL DELIVERY · ORDER CONFIRMATION REQUIRED</div></div>
+    <div class="order-panel"><div class="order-panel-head"><div><span class="store-kicker">YOUR BAG</span><h3>Order summary</h3></div><button class="text-link" @click="cartOpen = true">Edit bag ↗</button></div>
+      <div v-if="bagItems.length" class="order-lines"><div class="order-line" v-for="item in bagItems" :key="item.id"><i :style="{ background: item.color }"></i><div><b>{{ item.name }}</b><small>₦{{ item.price.toLocaleString('en-NG') }} each</small></div><div class="qty-control"><button @click="changeQty(item,-1)">−</button><span>{{ item.qty }}</span><button @click="changeQty(item,1)">+</button></div><strong>₦{{ (item.price * item.qty).toLocaleString('en-NG') }}</strong></div></div>
+      <div v-else class="empty-bag">Your bag is waiting for something refreshing. <a href="#collection">Explore flavours</a>.</div>
+      <div class="order-total"><span>Subtotal</span><strong>₦{{ subtotal.toLocaleString('en-NG') }}</strong></div>
+      <form class="checkout-form" @submit.prevent="placeOrder"><h3>Delivery details</h3><div class="form-two"><label>Full name<input v-model="orderName" required placeholder="Your name"></label><label>Phone number<input v-model="orderPhone" required type="tel" placeholder="080…"></label></div><label>Delivery address<input v-model="orderAddress" required placeholder="House number, street, area"></label><div class="form-two"><label>City<input v-model="orderCity" required placeholder="City"></label><label>Payment preference<select v-model="orderPayment"><option>Pay on delivery</option><option>Bank transfer after confirmation</option></select></label></div><button class="checkout-button" type="submit" :disabled="!bagItems.length">Continue with order <span>→</span></button><small class="checkout-disclaimer">No payment is collected here. Connect a backend and payment provider before accepting real orders.</small></form>
+      <div class="order-success" v-if="orderSubmitted"><b>Order details captured in this demo.</b><p>Your order has not been sent to a shop or delivery team yet.</p><button @click="resetOrder">Start a new order</button></div>
+    </div>
+  </section>
+  <footer class="site-footer"><a class="footer-logo" href="#storefront">PRAMANDI<span>®</span></a><p>Bright flavour. Bold refreshment.</p><div><a href="#collection">Flavours</a><a href="#story">Our story</a><a href="#order">Order</a></div><small>© 2026 PRAMANDI. CONCEPT STORE.</small></footer>
+</div>
+  </main>
+
+  <transition name="swap"><div class="cart-backdrop" v-if="cartOpen" @click.self="cartOpen = false"><aside class="cart-drawer"><div class="cart-head"><div><span class="store-kicker">PRAMADI STORE</span><h2>Your bag ({{ bagCount }})</h2></div><button @click="cartOpen = false" aria-label="Close bag">×</button></div><div v-if="bagItems.length" class="drawer-items"><div class="drawer-item" v-for="item in bagItems" :key="item.id"><i :style="{ background: item.color }"></i><div><b>{{ item.name }}</b><small>₦{{ item.price.toLocaleString('en-NG') }}</small><div class="qty-control"><button @click="changeQty(item,-1)">−</button><span>{{ item.qty }}</span><button @click="changeQty(item,1)">+</button></div></div><strong>₦{{ (item.price * item.qty).toLocaleString('en-NG') }}</strong></div></div><p v-else class="empty-bag">Your bag is empty. Pick a flavour to get started.</p><div class="drawer-bottom"><div class="order-total"><span>Subtotal</span><strong>₦{{ subtotal.toLocaleString('en-NG') }}</strong></div><a class="checkout-button" href="#order" @click="cartOpen = false">Go to order details →</a></div></aside></div></transition>
+  <transition name="swap"><div class="bag-toast" v-if="bagNotice">Added {{ selectedFlavour.name }} to your bag · {{ bagCount }} item(s)</div></transition>
+    <div class="toast" role="status" v-if="toast">{{ toast }}</div>
+  <div class="menu" v-if="menu">
+    <button class="icon-btn" style="align-self:flex-end;position:absolute;top:calc(env(safe-area-inset-top, 0px) + 14px);right:var(--gxr)" aria-label="Close menu" @click="menu = false">Close</button>
+    <button class="big" @click="menuGo('flavours')">Flavours</button>
+    <button class="big" @click="menuGo('storefront')">Shop</button>
+  </div>
+</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
